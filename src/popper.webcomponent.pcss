@@ -1,0 +1,218 @@
+:export {
+  variables_popper_background_color: --popper-background-color;
+  variables_popper_text_color: --popper-text-color;
+  variables_popper_spacing: --popper-spacing;
+  variables_popper_border_radius: --popper-border-radius;
+  variables_popper_arrow_size: --popper-arrow-size;
+  variables_popper_reveal_duration: --popper-reveal-duration;
+}
+
+:host {
+  --popper-background-color-local: var(--popper-background-color, #222);
+  --popper-text-color-local: var(--popper-text-color, white);
+  --popper-spacing-local: var(--popper-spacing, 0.3rem);
+  --popper-border-radius-local: var(--popper-border-radius, 0.25rem);
+  --popper-arrow-size-local: var(--popper-arrow-size, 0.5rem);
+  --popper-reveal-duration-local: var(--popper-reveal-duration, 0.15s);
+
+  /* replaces the browser's popover box (centered in the viewport) with a bare one, anchored to its invoker */
+  inset: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+
+  /*
+   * `placement` picks the side of the anchor, `alignment` which edge of the popper lines up along that side, `offset`
+   * with which point of the anchor (by default the same one: start edges, centers, end edges).
+   * The alternatives are tried (on scroll / resize too) when the preferred position doesn't fit the window;
+   * the tactics don't move a centered popper, hence the explicit start / end variants on both sides.
+   */
+  --popper-side-local: bottom;
+  --popper-opposite-side-local: top;
+  --popper-span-start-local: span-right;
+  --popper-span-end-local: span-left;
+  --popper-align-local: var(--popper-span-start-local);
+  --popper-try-fallbacks-local:
+    flip-block, flip-inline, flip-block flip-inline, var(--popper-side-local) var(--popper-span-start-local),
+    var(--popper-side-local) var(--popper-span-end-local), var(--popper-opposite-side-local) var(--popper-span-start-local),
+    var(--popper-opposite-side-local) var(--popper-span-end-local);
+
+  position-area: var(--popper-side-local) var(--popper-align-local);
+  position-try-fallbacks: var(--popper-try-fallbacks-local);
+
+  /*
+   * Away from the anchor: room for the arrow. Along it: `offset` moves the aligned edge from the anchor's matching
+   * point to another one, by a fraction of the anchor's size (the flips mirror the margins too).
+   */
+  --popper-gap-local: var(--popper-arrow-size-local);
+  --popper-shift-start-local: 0;
+  --popper-shift-end-local: 0;
+
+  margin: var(--popper-gap-local) calc(anchor-size(width, 0rem) * var(--popper-shift-end-local)) var(--popper-gap-local)
+    calc(anchor-size(width, 0rem) * var(--popper-shift-start-local));
+}
+
+/*
+ * The browser keeps using the last fallback that fit, as long as it still fits, even over the preferred position.
+ * A changed position-try-fallbacks makes it forget that fallback: the same options plus a duplicate, toggled whenever
+ * the open popper moves (see the component), so it starts again from the preferred placement / alignment.
+ */
+:host([data-position-reset]) {
+  position-try-fallbacks: var(--popper-try-fallbacks-local), flip-block;
+}
+
+:host([placement='top']) {
+  --popper-side-local: top;
+  --popper-opposite-side-local: bottom;
+}
+
+:host([placement='left']),
+:host([placement='right']) {
+  --popper-span-start-local: span-bottom;
+  --popper-span-end-local: span-top;
+
+  margin: calc(anchor-size(height, 0rem) * var(--popper-shift-start-local)) var(--popper-gap-local)
+    calc(anchor-size(height, 0rem) * var(--popper-shift-end-local)) var(--popper-gap-local);
+}
+
+:host([placement='left']) {
+  --popper-side-local: left;
+  --popper-opposite-side-local: right;
+}
+
+:host([placement='right']) {
+  --popper-side-local: right;
+  --popper-opposite-side-local: left;
+}
+
+/*
+ * The rows from the anchor's top edge down: the popper starts on top of the anchor, covering it (at least as wide as
+ * it). Flipped (span-top), it ends at the anchor's bottom edge instead.
+ */
+:host([placement='overlap']) {
+  --popper-side-local: span-bottom;
+  --popper-opposite-side-local: span-top;
+  --popper-gap-local: 0;
+
+  min-width: anchor-size(width);
+}
+
+/* not `center`: that area is only as wide as the anchor, so a wider popper would never fit it; spanning the whole row,
+   the popper is still centered on the anchor */
+:host([alignment='center']) {
+  --popper-align-local: span-all;
+}
+
+:host([alignment='end']) {
+  --popper-align-local: var(--popper-span-end-local);
+}
+
+/* start-aligned (also by default): the start edge moves on to the anchor's center / end */
+:host([offset='center']:not([alignment='center'], [alignment='end'])) {
+  --popper-shift-start-local: 0.5;
+}
+
+:host([offset='end']:not([alignment='center'], [alignment='end'])) {
+  --popper-shift-start-local: 1;
+}
+
+/* end-aligned: the end edge moves back to the anchor's center / start */
+:host([alignment='end'][offset='center']) {
+  --popper-shift-end-local: 0.5;
+}
+
+:host([alignment='end'][offset='start']) {
+  --popper-shift-end-local: 1;
+}
+
+/* centered: the center moves to the anchor's start / end (half the anchor's size, through a whole one on one side) */
+:host([alignment='center'][offset='start']) {
+  --popper-shift-end-local: 1;
+}
+
+:host([alignment='center'][offset='end']) {
+  --popper-shift-start-local: 1;
+}
+
+/*
+ * Shown / hidden by unrolling from the edge facing the anchor (height above / below it, width beside it): a clip, so the
+ * box itself (which the position fallbacks and the arrow are measured from) never changes size. The component sets the
+ * hidden clip for the side the popper ended up on, and animates showing (see there); hiding is this transition, with
+ * `display` (and, where supported, `overlay`) switching at its end. Shown, the clip leaves room for the arrow.
+ */
+:host {
+  clip-path: inset(calc(-1 * var(--popper-arrow-size-local)));
+  transition:
+    clip-path var(--popper-reveal-duration-local) ease-out,
+    display var(--popper-reveal-duration-local) allow-discrete,
+    overlay var(--popper-reveal-duration-local) allow-discrete;
+}
+
+:host(:not(:popover-open)) {
+  clip-path: var(--popper-hidden-clip-local, inset(0 0 100% 0));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    transition: none;
+  }
+}
+
+.wrapper {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  background: var(--popper-background-color-local);
+  color: var(--popper-text-color-local);
+  font-weight: bold;
+  padding: var(--popper-spacing-local);
+  border-radius: var(--popper-border-radius-local);
+  font-size: 90%;
+}
+
+/*
+ * Centered on the edge facing the anchor (`data-placed`: where the popper ended up, fallbacks included), at the
+ * anchor's center (`--popper-arrow-offset-local`, measured by the component), kept clear of the rounded corners.
+ * Hidden until placed, e.g. when shown without an invoker to point at.
+ */
+.arrow {
+  --popper-arrow-min-offset-local: calc(var(--popper-border-radius-local) + var(--popper-arrow-size-local));
+  --popper-arrow-along-local: clamp(
+    var(--popper-arrow-min-offset-local),
+    var(--popper-arrow-offset-local, 50%),
+    100% - var(--popper-arrow-min-offset-local)
+  );
+
+  display: none;
+  position: absolute;
+  background: var(--popper-background-color-local);
+  width: var(--popper-arrow-size-local);
+  height: var(--popper-arrow-size-local);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+:host([data-placed]) .arrow {
+  display: block;
+}
+
+:host([data-placed='bottom']) .arrow {
+  top: 0;
+  left: var(--popper-arrow-along-local);
+}
+
+:host([data-placed='top']) .arrow {
+  top: 100%;
+  left: var(--popper-arrow-along-local);
+}
+
+:host([data-placed='right']) .arrow {
+  top: var(--popper-arrow-along-local);
+  left: 0;
+}
+
+:host([data-placed='left']) .arrow {
+  top: var(--popper-arrow-along-local);
+  left: 100%;
+}

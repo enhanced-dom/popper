@@ -1,0 +1,9 @@
+/* a point (zero-size, out of the flow) at the pointer, never in the way of the pointer itself */
+:host {
+  position: fixed;
+  left: var(--anchor-x-local, 0);
+  top: var(--anchor-y-local, 0);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}

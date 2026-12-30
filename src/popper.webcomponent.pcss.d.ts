@@ -1,0 +1,11 @@
+export const arrow: string;
+export const layerName: string;
+export const variablesPopperArrowSize: string;
+export const variablesPopperBackgroundColor: string;
+export const variablesPopperBorderRadius: string;
+export const variablesPopperRevealDuration: string;
+export const variablesPopperSpacing: string;
+export const variablesPopperTextColor: string;
+export const wrapper: string;
+export const stylesheet: CSSStyleSheet | undefined;
+export const getCss: () => string;
